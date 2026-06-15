@@ -19,6 +19,8 @@ export const api = {
   getStory: (id) => request.get(`/stories/${id}`),
   createStory: (data) => request.post('/stories', data),
   addEntry: (id, data) => request.post(`/stories/${id}/entries`, data),
+  addReaction: (storyId, entryId, reaction) =>
+    request.post(`/stories/${storyId}/entries/${entryId}/reactions`, { reaction }),
   resetStory: (id) => request.post(`/admin/stories/${id}/reset`)
 }
 

@@ -89,6 +89,19 @@
                     <span class="char-count">{{ entry.content.length }} 字</span>
                   </div>
                 </div>
+                <div class="reactions-bar">
+                  <button
+                    v-for="rt in reactionTypes"
+                    :key="rt.label"
+                    :class="['reaction-btn', reactingEntryId === entry.id && reactingType === rt.label ? 'reacting' : '']"
+                    :disabled="reactingEntryId === entry.id"
+                    @click="handleReaction(entry.id, rt.label)"
+                  >
+                    <span class="reaction-emoji">{{ rt.emoji }}</span>
+                    <span class="reaction-label">{{ rt.label }}</span>
+                    <span class="reaction-count">{{ getReactionCount(entry, rt.label) }}</span>
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -170,6 +183,37 @@ const submitting = ref(false)
 const submitError = ref('')
 const form = ref({ author: '', content: '' })
 const chatListRef = ref(null)
+const reactingEntryId = ref(null)
+const reactingType = ref('')
+
+const reactionTypes = [
+  { label: '精彩', emoji: '✨' },
+  { label: '意外', emoji: '😲' },
+  { label: '想哭', emoji: '😢' },
+  { label: '好笑', emoji: '😂' }
+]
+
+function getReactionCount(entry, type) {
+  if (!entry.reactions) return 0
+  return entry.reactions[type] || 0
+}
+
+async function handleReaction(entryId, reactionType) {
+  if (reactingEntryId.value) return
+  reactingEntryId.value = entryId
+  reactingType.value = reactionType
+  try {
+    const result = await api.addReaction(story.value.id, entryId, reactionType)
+    if (result && result.story) {
+      story.value = result.story
+    }
+  } catch (e) {
+    console.error(e)
+  } finally {
+    reactingEntryId.value = null
+    reactingType.value = ''
+  }
+}
 
 const progressPct = computed(() => {
   if (!story.value) return 0
@@ -471,6 +515,69 @@ onMounted(loadStory)
 .char-count {
   font-size: 11px;
   color: var(--text-light);
+}
+
+.reactions-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.bubble-row.right .reactions-bar {
+  justify-content: flex-end;
+}
+
+.reaction-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  line-height: 1.4;
+}
+
+.reaction-btn:hover:not(:disabled) {
+  background: var(--surface-alt);
+  border-color: var(--primary);
+  color: var(--primary);
+  transform: translateY(-1px);
+}
+
+.reaction-btn:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.reaction-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.reaction-btn.reacting {
+  background: var(--primary);
+  color: white;
+  border-color: var(--primary);
+}
+
+.reaction-emoji {
+  font-size: 13px;
+  line-height: 1;
+}
+
+.reaction-label {
+  font-weight: 500;
+}
+
+.reaction-count {
+  min-width: 16px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 
 .write-section {

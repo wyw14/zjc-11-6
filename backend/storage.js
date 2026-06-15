@@ -8,6 +8,28 @@ const DATA_FILE = path.join(__dirname, 'data', 'stories.json');
 
 const MAX_PARTICIPANTS = 10;
 const MAX_CHARS_PER_STORY = 5000;
+const REACTION_TYPES = ['精彩', '意外', '想哭', '好笑'];
+
+function getDefaultReactions() {
+  const obj = {};
+  for (const type of REACTION_TYPES) {
+    obj[type] = 0;
+  }
+  return obj;
+}
+
+function ensureEntryReactions(entry) {
+  if (!entry.reactions) {
+    entry.reactions = getDefaultReactions();
+  } else {
+    for (const type of REACTION_TYPES) {
+      if (typeof entry.reactions[type] !== 'number') {
+        entry.reactions[type] = 0;
+      }
+    }
+  }
+  return entry;
+}
 
 function ensureDataDir() {
   const dir = path.dirname(DATA_FILE);
@@ -25,7 +47,18 @@ function readData() {
   }
   const raw = fs.readFileSync(DATA_FILE, 'utf-8');
   try {
-    return JSON.parse(raw);
+    const data = JSON.parse(raw);
+    if (data.stories) {
+      for (const id of Object.keys(data.stories)) {
+        const story = data.stories[id];
+        if (story.entries) {
+          for (const entry of story.entries) {
+            ensureEntryReactions(entry);
+          }
+        }
+      }
+    }
+    return data;
   } catch (e) {
     return { stories: {} };
   }
@@ -88,7 +121,8 @@ export function createStory({ title, content, author }) {
       author,
       content,
       order: 1,
-      createdAt: now
+      createdAt: now,
+      reactions: getDefaultReactions()
     }]
   };
   updateStoryStatus(story);
@@ -151,7 +185,8 @@ export function addEntry(storyId, { content, author }) {
     author,
     content,
     order: story.entries.length + 1,
-    createdAt: now
+    createdAt: now,
+    reactions: getDefaultReactions()
   });
   story.updatedAt = now;
   updateStoryStatus(story);
@@ -172,7 +207,8 @@ export function resetStory(storyId) {
     author: firstEntry.author,
     content: firstEntry.content,
     order: 1,
-    createdAt: now
+    createdAt: now,
+    reactions: getDefaultReactions()
   }] : [];
   story.createdAt = now;
   story.updatedAt = now;
@@ -181,4 +217,24 @@ export function resetStory(storyId) {
   return { success: true, story: formatStoryDetail(story) };
 }
 
-export { MAX_PARTICIPANTS, MAX_CHARS_PER_STORY };
+export function addReaction(storyId, entryId, reactionType) {
+  if (!REACTION_TYPES.includes(reactionType)) {
+    return { success: false, error: '不支持的反应类型', code: 400 };
+  }
+  const data = readData();
+  const story = data.stories[storyId];
+  if (!story) {
+    return { success: false, error: '故事不存在', code: 404 };
+  }
+  const entry = story.entries.find(e => e.id === entryId);
+  if (!entry) {
+    return { success: false, error: '接龙段落不存在', code: 404 };
+  }
+  ensureEntryReactions(entry);
+  entry.reactions[reactionType] += 1;
+  story.updatedAt = Date.now();
+  writeData(data);
+  return { success: true, story: formatStoryDetail(story), reactions: entry.reactions };
+}
+
+export { MAX_PARTICIPANTS, MAX_CHARS_PER_STORY, REACTION_TYPES };
